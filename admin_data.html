@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Data{% endblock %}
+{% block body %}
+<div class="card"><h3 style="margin-top:0">Results data</h3>
+<p>{{ students }} students. Last updated: <b>{{ updated }}</b> ({{ source }}).</p>
+{% if summary %}<table class="plain" style="max-width:520px"><tr><th>Test</th><th>Results</th><th>Centres</th></tr>{% for t, n, c in summary %}<tr><td>{{ t }}</td><td>{{ n }}</td><td>{{ c }}</td></tr>{% endfor %}</table><br>{% endif %}
+<form method="post" action="{{ url_for('admin_upload') }}" enctype="multipart/form-data" class="row"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div><label>Upload the results workbook (.xlsx, sheet “{{ sheet }}”). This replaces all current results.</label><input type="file" name="file" accept=".xlsx,.xlsm" required></div><button>Upload &amp; refresh</button></form>
+{% if gsheet %}<form method="post" action="{{ url_for('admin_sync') }}" style="margin-top:12px"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="ghost">Sync now from Google Sheet</button></form>
+{% else %}<p class="mute">Google Sheet sync is off (set RESULTS_GSHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON to enable).</p>{% endif %}</div>
+<div class="card"><h3 style="margin-top:0">Student login</h3>
+<p>Students can log in with their IMS PIN: <b>{{ 'on' if student_on else 'off' }}</b>.</p>
+<form method="post" action="{{ url_for('admin_student_login') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="ghost">Switch student login {{ 'off' if student_on else 'on' }}</button></form></div>{% endblock %}

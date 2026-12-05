@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Students{% endblock %}
+{% block body %}
+<form class="card" method="get"><div class="row">
+<div><label>SimCLAT</label><select name="test" onchange="this.form.submit()">{% for t in tests %}<option {{ 'selected' if t == test }}>{{ t }}</option>{% endfor %}</select></div>
+{% if variants|length > 1 or variant %}<div><label>Variant</label><select name="variant" onchange="this.form.submit()"><option value="">All variants</option>{% for v in variants %}<option {{ 'selected' if v == variant }}>{{ v }}</option>{% endfor %}</select></div>{% endif %}
+{% if centers|length > 1 or center %}<div><label>Centre</label><select name="center" onchange="this.form.submit()"><option value="">All centres</option>{% for c in centers %}<option {{ 'selected' if c == center }}>{{ c }}</option>{% endfor %}</select></div>{% endif %}
+<div style="flex:1;min-width:180px"><label>Search name or IMS PIN</label><input name="q" value="{{ s }}" placeholder="Name or IMS PIN" style="width:100%"></div>
+<button>Search</button><a href="{{ url_for('centre') }}" style="padding:8px">Reset</a>
+<button type="button" class="ghost" data-copy="rt">Copy</button>
+<a class="btn ghost" href="{{ url_for('centre_csv', **request.args.to_dict()) }}">Export CSV</a>
+</div>
+<div class="mute" style="margin-top:8px">{{ total }} student{{ '' if total == 1 else 's' }}{% if updated %} · Data updated {{ updated }}{% endif %}</div></form>
+{% if rows %}
+<div class="tablewrap"><table class="list" id="rt">
+<tr>{% if show_center %}<th>Centre</th>{% endif %}<th class="r">Centre rank</th><th class="r">AIR</th><th>Name</th><th>IMS PIN</th><th>Branch</th><th class="r">Overall</th><th class="r">Eng</th><th class="r">CA</th><th class="r">Legal</th><th class="r">Logical</th><th class="r">Quant</th></tr>
+{% for r in rows %}<tr>{% if show_center %}<td>{{ r.center }}</td>{% endif %}<td class="r">{{ r.center_rank|n }}</td><td class="r">{{ r.air_rank|n }}</td>
+<td><a href="{{ url_for('centre_student', pin=r.imspin, test=r.test_name) }}">{{ r.name }}</a></td><td>{{ r.imspin }}</td><td>{{ r.branch }}</td>
+<td class="r"><b>{{ r.overall|n }}</b></td><td class="r">{{ r.eng|n }}</td><td class="r">{{ r.ca|n }}</td><td class="r">{{ r.legal|n }}</td><td class="r">{{ r.logical|n }}</td><td class="r">{{ r.quant|n }}</td></tr>{% endfor %}
+</table></div>
+{% if pages > 1 %}<div class="pager">{% if page > 1 %}<a href="{{ url_for('centre', **dict(request.args.to_dict(), page=page-1)) }}">&larr; Previous</a>{% endif %}<span class="mute">Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('centre', **dict(request.args.to_dict(), page=page+1)) }}">Next &rarr;</a>{% endif %}</div>{% endif %}
+<p class="mute">Column maximums: Eng 24, CA 30, Legal 30, Logical 24, Quant 12. Click a name to open the full result.</p>
+{% else %}<div class="card">No students match. If this looks wrong, ask the admin to check your centre access.</div>{% endif %}
+{% endblock %}

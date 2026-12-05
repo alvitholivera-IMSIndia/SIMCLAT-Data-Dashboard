@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+instance/
+*.db
+.vercel
+# Real student results must never be committed
+*.xlsx
+*.csv
+!demo_results.xlsx

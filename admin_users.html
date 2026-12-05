@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Users{% endblock %}
+{% block body %}
+<datalist id="cl">{% for c in centers %}<option value="{{ c }}">{% endfor %}</datalist>
+<div class="card"><h3 style="margin-top:0">Add centre head or admin</h3>
+<form method="post" action="{{ url_for('admin_user_save') }}" class="row"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div><label>Email</label><input name="email" type="email" required></div><div><label>Name</label><input name="name"></div>
+<div><label>Password (min 6)</label><input name="password" required minlength="6"></div>
+<div><label>Centre(s), comma separated, * = all</label><input name="centers" list="cl" placeholder="Vashi" style="min-width:220px"></div>
+<div><label><input type="checkbox" name="is_admin"> Admin</label></div><button>Add</button></form>
+<p class="mute">Centre names must match the Service Center Name in the sheet (for example Online, Deccan, Vashi).</p></div>
+<div class="card"><h3 style="margin-top:0">Users</h3>
+<table class="plain"><tr><th>Email / name</th><th>Centre(s)</th><th>Admin</th><th>Active</th><th>New password</th><th></th></tr>
+{% for x in users %}<tr><form method="post" action="{{ url_for('admin_user_save') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="id" value="{{ x.id }}">
+<td>{{ x.email }}<br><input name="name" value="{{ x.name }}" style="width:150px"></td>
+<td><input name="centers" value="{{ x.centers }}" list="cl"></td>
+<td><input type="checkbox" name="is_admin" {{ 'checked' if x.is_admin }}></td><td><input type="checkbox" name="active" {{ 'checked' if x.active }}></td>
+<td><input name="password" placeholder="leave blank" style="width:120px"></td>
+<td><button>Save</button></form>
+{% if x.id != u.id %}<form method="post" action="{{ url_for('admin_user_delete', uid=x.id) }}" style="display:inline" onsubmit="return confirm('Delete {{ x.email }}?')"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="danger">Delete</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endblock %}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}SimCLAT results{% endblock %}</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2933;--mute:#6b7785;--line:#dde2e8;--brand:#1a73e8;--soft:#eef2f7;--err:#c0392b;--ok:#1e8e3e}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#98a2b0;--line:#323a45;--brand:#6ea8ff;--soft:#262d38;--err:#ff7b6b;--ok:#5fd486}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0;flex:1}header a{color:var(--brand);text-decoration:none}
+main{padding:20px;max-width:1300px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button,a.btn{cursor:pointer;background:var(--brand);color:#fff;border:1px solid var(--brand);border-radius:6px;padding:8px 14px;text-decoration:none;display:inline-block}
+button.ghost,a.btn.ghost{background:none;color:var(--brand)}button.danger{background:none;color:var(--err);border-color:var(--err)}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+.flash{padding:9px 12px;border-radius:6px;margin-bottom:12px}.flash.err{background:#fdecea;color:var(--err)}.flash.ok{background:#e6f4ea;color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.mute{color:var(--mute);font-size:12px}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table.list{border-collapse:collapse;width:100%;min-width:820px}
+table.list th,table.list td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.list th{background:var(--soft);color:var(--mute);font-weight:600;position:sticky;top:0}
+table.list .r{text-align:right}table.list a{color:var(--brand);text-decoration:none}
+table.plain{border-collapse:collapse;width:100%}table.plain td,table.plain th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--soft);border-radius:8px;padding:12px 14px}.stat b{display:block;font-size:26px;font-weight:600}
+.bar{height:8px;background:var(--soft);border-radius:4px}.bar i{display:block;height:8px;background:var(--brand);border-radius:4px}
+.sec{margin-bottom:14px}.sec .top{display:flex;justify-content:space-between;margin-bottom:4px}
+.pager{display:flex;gap:12px;align-items:center;margin-top:12px}
+</style></head><body>
+<header><h1>SimCLAT results</h1>
+{% if u is defined and u %}<span class="mute">{{ u.email }}</span><a href="{{ url_for('centre') }}">Students</a>
+{% if u.is_admin %}<a href="{{ url_for('admin_users') }}">Users</a><a href="{{ url_for('admin_data') }}">Data</a>{% endif %}{% endif %}
+{% if (u is defined and u) or session.get('pin') %}<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="ghost">Log out</button></form>{% endif %}</header>
+<main>{% for c, m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
+{% block body %}{% endblock %}</main>
+<script>
+document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(!b)return;
+var t=document.getElementById(b.getAttribute("data-copy"));if(!t)return;
+var text=Array.prototype.map.call(t.rows,function(r){return Array.prototype.map.call(r.cells,function(c){return c.innerText.trim()}).join("\t")}).join("\n");
+function done(ok){var o=b.textContent;b.textContent=ok?"Copied!":"Copy failed";setTimeout(function(){b.textContent=o},1500)}
+function fb(){var ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(x){}document.body.removeChild(ta);done(ok)}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){done(true)},fb)}else{fb()}});
+</script></body></html>

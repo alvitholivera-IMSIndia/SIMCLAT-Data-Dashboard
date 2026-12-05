@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}SimCLAT results{% endblock %}
+{% block body %}
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;max-width:760px;margin:40px auto">
+<div class="card"><h2 style="margin-top:0">Students</h2>
+{% if student_on %}<p class="mute">Enter your IMS PIN to see your SimCLAT results.</p>
+<form method="post" action="{{ url_for('student_login') }}"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<label>IMS PIN</label><input name="pin" placeholder="STU0000000000" required autofocus autocomplete="off" style="width:100%;margin-bottom:12px">
+<button style="width:100%">View my results</button></form>
+{% else %}<p class="mute">Student login is switched off right now.</p>{% endif %}</div>
+<div class="card"><h2 style="margin-top:0">Centre heads and staff</h2>
+<p class="mute">Log in with the email and password given to you.</p>
+<a class="btn ghost" href="{{ url_for('staff_login') }}" style="width:100%;text-align:center">Staff login</a></div>
+</div>{% endblock %}
