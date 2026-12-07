@@ -1,3 +1,4 @@
+import base64
 import csv
 import importlib.util
 import io
@@ -13,6 +14,7 @@ from sqlalchemy import desc, func
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import ingest
+from logo_data import LOGO_B64
 from models import LoginAttempt, Meta, Result, SECTIONS, User, db
 
 PAGE_SIZE = 100
@@ -159,7 +161,7 @@ def create_app():
 
     @app.route("/logo.jpg")
     def logo():
-        resp = send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.jpg"), mimetype="image/jpeg")
+        resp = Response(base64.b64decode(LOGO_B64), mimetype="image/jpeg")
         resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
 
