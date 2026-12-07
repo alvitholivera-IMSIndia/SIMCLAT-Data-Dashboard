@@ -14,7 +14,11 @@ from sqlalchemy import desc, func
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import ingest
-from logo_data import LOGO_B64
+
+try:
+    from logo_data import LOGO_B64          # optional: the site still works if this file is missing
+except Exception:
+    LOGO_B64 = ""
 from models import LoginAttempt, Meta, Result, SECTIONS, User, db
 
 PAGE_SIZE = 100
@@ -161,6 +165,8 @@ def create_app():
 
     @app.route("/logo.jpg")
     def logo():
+        if not LOGO_B64:
+            abort(404)
         resp = Response(base64.b64decode(LOGO_B64), mimetype="image/jpeg")
         resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
@@ -196,7 +202,7 @@ def create_app():
         if session.get("pin") and student_login_on():
             return redirect(url_for("me"))
         return render_template("home.html", student_on=student_login_on(),
-                               tp=toppers_data() if toppers_public() else None, mine=set())
+                               show_toppers=toppers_public())
 
     @app.route("/toppers")
     def toppers():
