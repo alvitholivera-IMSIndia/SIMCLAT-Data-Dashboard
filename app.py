@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 
 from flask import (Flask, Response, abort, flash, redirect, render_template,
-                   request, session, url_for)
+                   request, send_file, session, url_for)
 from sqlalchemy import desc, func
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -61,7 +61,8 @@ def create_app():
 
     @app.after_request
     def _headers(resp):
-        resp.headers["Cache-Control"] = "no-store"          # results are personal data
+        if request.endpoint != "logo":
+            resp.headers["Cache-Control"] = "no-store"      # results are personal data
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "same-origin"
@@ -145,8 +146,45 @@ def create_app():
         names = [r.test_name for r in rows]
         sel = request.args.get("test")
         r = next((x for x in rows if x.test_name == sel), rows[0])
-        return render_template("result.html", staff=staff, person=r, tests=names, sel=view(r),
+        scores = [x.overall for x in rows if x.overall is not None]
+        totals = {x.total_score for x in rows if x.total_score is not None}
+        stats = dict(
+            n_tests=len(rows),
+            avg=sum(scores) / len(scores) if scores else None,
+            avg_total=next(iter(totals)) if len(totals) == 1 else None,    # shown only if every test has the same maximum
+            in_test=Result.query.filter(Result.test_name == r.test_name).count(),
+            in_centre=Result.query.filter(Result.test_name == r.test_name, Result.center == r.center).count())
+        return render_template("result.html", staff=staff, person=r, tests=names, sel=view(r), stats=stats,
                                u=current_user() if staff else None)
+
+    @app.route("/logo.jpg")
+    def logo():
+        resp = send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.jpg"), mimetype="image/jpeg")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    def toppers_data():
+        """Top 10 overall and top 5 per Service Center for the latest test (the last one in the sheet)."""
+        last = Result.query.order_by(Result.id.desc()).first()
+        if not last:
+            return None
+        test = last.test_name
+        top10 = (Result.query.filter(Result.test_name == test, Result.air_rank.isnot(None))
+                 .order_by(Result.air_rank, Result.id).limit(10).all())
+        rows = (Result.query.filter(Result.test_name == test, Result.center_rank.isnot(None), Result.center_rank <= 5)
+                .order_by(Result.center, Result.center_rank, Result.id).all())
+        centres = {}
+        for r in rows:
+            if len(centres.setdefault(r.center, [])) < 5:
+                centres[r.center].append(r)
+        return dict(test=test, top10=top10, centres=centres,
+                    appeared=Result.query.filter(Result.test_name == test).count())
+
+    def toppers_public():
+        return setting("public_toppers", "off") == "on"
+
+    def can_see_toppers():
+        return bool(current_user() or (session.get("pin") and student_login_on()) or toppers_public())
 
     # ---------- home / student ----------
     @app.route("/")
@@ -155,7 +193,15 @@ def create_app():
             return redirect(url_for("centre"))
         if session.get("pin") and student_login_on():
             return redirect(url_for("me"))
-        return render_template("home.html", student_on=student_login_on())
+        return render_template("home.html", student_on=student_login_on(),
+                               tp=toppers_data() if toppers_public() else None, mine=set())
+
+    @app.route("/toppers")
+    def toppers():
+        if not can_see_toppers():
+            return redirect(url_for("home"))
+        return render_template("toppers.html", u=current_user(), tp=toppers_data(),
+                               mine={session["pin"]} if session.get("pin") else set())
 
     @app.route("/student-login", methods=["POST"])
     def student_login():
@@ -252,11 +298,11 @@ def create_app():
         ctx = centre_ctx(u, paged=False)
         buf = io.StringIO()
         w = csv.writer(buf)
-        head = ["Test", "Centre", "Centre rank", "AIR", "Name", "IMS PIN", "Branch", "Variant", "Overall marks"]
+        head = ["Test", "Service Center Name", "Centre rank", "AIR", "Name", "IMS PIN", "Variant", "Overall marks"]
         w.writerow(head + [s[2] for s in SECTIONS])
         for r in ctx["rows"]:
             w.writerow([_safe(r.test_name), _safe(r.center), r.center_rank, r.air_rank, _safe(r.name), r.imspin,
-                        _safe(r.branch), _safe(r.variant), r.overall] + [getattr(r, s[0]) for s in SECTIONS])
+                        _safe(r.variant), r.overall] + [getattr(r, s[0]) for s in SECTIONS])
         return Response("\ufeff" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f"attachment; filename=simclat-{date.today():%Y-%m-%d}.csv"})
 
@@ -324,7 +370,8 @@ def create_app():
         return render_template("admin_data.html", u=u, summary=summary, students=db.session.query(
             func.count(func.distinct(Result.imspin))).scalar() or 0,
             updated=setting("last_updated", "never"), source=setting("last_source", "–"),
-            gsheet=ingest.gsheet_configured(), sheet=ingest.RESULTS_SHEET, student_on=student_login_on())
+            gsheet=ingest.gsheet_configured(), sheet=ingest.RESULTS_SHEET, student_on=student_login_on(),
+            toppers_on=toppers_public())
 
     def _run(loader, label):
         try:
@@ -359,6 +406,17 @@ def create_app():
         db.session.add(m)
         db.session.commit()
         flash(f"Student login is now {new}", "ok")
+        return redirect(url_for("admin_data"))
+
+    @app.route("/admin/data/public-toppers", methods=["POST"])
+    @staff_required(admin=True)
+    def admin_public_toppers(u):
+        new = "off" if toppers_public() else "on"
+        m = db.session.get(Meta, "public_toppers") or Meta(key="public_toppers")
+        m.value = new
+        db.session.add(m)
+        db.session.commit()
+        flash(f"Toppers on the home page (before login) are now {new}", "ok")
         return redirect(url_for("admin_data"))
 
     @app.route("/api/cron-sync")
