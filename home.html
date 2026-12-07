@@ -12,4 +12,5 @@
 <p class="mute">Log in with the email and password given to you.</p>
 <a class="btn ghost" href="{{ url_for('staff_login') }}" style="width:100%;text-align:center">Staff login</a></div>
 </div>
-{% if tp %}{% include "_toppers_block.html" %}{% endif %}{% endblock %}
+{% if show_toppers %}<div style="text-align:center"><a class="btn" href="{{ url_for('toppers') }}">See the toppers</a></div>{% endif %}
+{% endblock %}
