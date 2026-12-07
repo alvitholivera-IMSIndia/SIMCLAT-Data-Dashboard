@@ -1,17 +1,22 @@
 {% extends "base.html" %}{% block title %}{{ person.name }}{% endblock %}
 {% block body %}
 {% if staff %}<p><a href="javascript:history.back()">&larr; Back to the list</a></p>{% endif %}
-<div class="card" style="max-width:760px;margin:0 auto 16px">
+<div class="card" style="max-width:820px;margin:0 auto 16px">
 <h2 style="margin:0">{{ person.name }}</h2>
-<div class="mute">{{ person.imspin }} · {{ person.variant }}{% if person.branch %} · Branch: {{ person.branch }}{% endif %}</div>
+<div class="mute">{{ person.imspin }} · {{ person.variant }} · Service Center: {{ person.center }}</div>
 {% if tests|length > 1 %}<form method="get" style="margin-top:12px"><label>Test</label>
 <select name="test" onchange="this.form.submit()">{% for t in tests %}<option {{ 'selected' if t == sel.test }}>{{ t }}</option>{% endfor %}</select></form>
 {% else %}<div style="margin-top:12px;font-weight:600">{{ sel.test }}</div>{% endif %}
 <div class="stats">
-<div class="stat"><span class="mute">AIR rank</span><b>{{ sel.air|n }}</b></div>
-<div class="stat"><span class="mute">{{ sel.center }} rank</span><b>{{ sel.crank|n }}</b></div>
+<div class="stat"><span class="mute">AIR rank</span><b>{{ sel.air|n }}</b><span class="mute">of {{ stats.in_test }} students</span></div>
+<div class="stat"><span class="mute">{{ sel.center }} rank</span><b>{{ sel.crank|n }}</b><span class="mute">of {{ stats.in_centre }} students</span></div>
 <div class="stat"><span class="mute">Overall marks</span><b>{{ sel.overall|n }} <span class="mute" style="font-size:14px;font-weight:400">/ {{ sel.total|n }}</span></b></div>
+</div>
+<div class="stats">
+<div class="stat"><span class="mute">SimCLATs appeared</span><b>{{ stats.n_tests }}</b></div>
+<div class="stat"><span class="mute">Average marks, all SimCLATs</span><b>{{ stats.avg|n }}{% if stats.avg_total %} <span class="mute" style="font-size:14px;font-weight:400">/ {{ stats.avg_total|n }}</span>{% endif %}</b></div>
 </div>
 {% for s in sel.secs %}<div class="sec"><div class="top"><span>{{ s.label }}</span><span><b>{{ s.got|n }}</b> <span class="mute">/ {{ s.tot|n }}</span></span></div>
 <div class="bar"><i style="width:{{ s.pct }}%"></i></div></div>{% endfor %}
+{% if not staff %}<p style="margin-bottom:0"><a class="btn ghost" href="{{ url_for('toppers') }}">See the toppers</a></p>{% endif %}
 </div>{% endblock %}
