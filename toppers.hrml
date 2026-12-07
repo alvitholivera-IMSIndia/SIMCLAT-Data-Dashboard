@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Toppers{% endblock %}
+{% block body %}
+{% if tp %}{% include "_toppers_block.html" %}{% else %}<div class="card">No results loaded yet.</div>{% endif %}
+{% endblock %}
