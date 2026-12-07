@@ -10,6 +10,12 @@
 header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
 header h1{font-size:16px;margin:0;flex:1}header a{color:var(--brand);text-decoration:none}
 main{padding:20px;max-width:1300px;margin:auto}
+a{color:var(--brand)}
+.logo{background:#fff;border-radius:8px;padding:4px 10px;display:inline-flex;align-items:center}.logo img{height:30px;width:auto;display:block}
+.logo.big{padding:10px 18px}.logo.big img{height:64px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}.tgrid .card{margin:0;padding:14px}
+.tgrid h4{margin:0 0 8px}.tl{width:100%;border-collapse:collapse}.tl td{padding:5px 4px;border-top:1px solid var(--line)}.tl td.r{text-align:right}
+.me{background:var(--soft);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
 input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 button,a.btn{cursor:pointer;background:var(--brand);color:#fff;border:1px solid var(--brand);border-radius:6px;padding:8px 14px;text-decoration:none;display:inline-block}
@@ -29,9 +35,10 @@ table.plain{border-collapse:collapse;width:100%}table.plain td,table.plain th{pa
 .sec{margin-bottom:14px}.sec .top{display:flex;justify-content:space-between;margin-bottom:4px}
 .pager{display:flex;gap:12px;align-items:center;margin-top:12px}
 </style></head><body>
-<header><h1>SimCLAT results</h1>
-{% if u is defined and u %}<span class="mute">{{ u.email }}</span><a href="{{ url_for('centre') }}">Students</a>
+<header><a class="logo" href="{{ url_for('home') }}"><img src="{{ url_for('logo') }}" alt="IMS get.set.law"></a><h1>SimCLAT results</h1>
+{% if u is defined and u %}<span class="mute">{{ u.email }}</span><a href="{{ url_for('centre') }}">Students</a><a href="{{ url_for('toppers') }}">Toppers</a>
 {% if u.is_admin %}<a href="{{ url_for('admin_users') }}">Users</a><a href="{{ url_for('admin_data') }}">Data</a>{% endif %}{% endif %}
+{% if session.get('pin') and not (u is defined and u) %}<a href="{{ url_for('me') }}">My results</a><a href="{{ url_for('toppers') }}">Toppers</a>{% endif %}
 {% if (u is defined and u) or session.get('pin') %}<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="ghost">Log out</button></form>{% endif %}</header>
 <main>{% for c, m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
 {% block body %}{% endblock %}</main>
