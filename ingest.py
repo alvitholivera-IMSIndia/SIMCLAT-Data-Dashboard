@@ -58,6 +58,7 @@ def parse(rows):
         "overall": col(lambda h: h == "overall marks"),
         "test_name": col(lambda h: h == "simtest name"),
         "center": col(lambda h: h.startswith("service center") or h in ("center name", "centre name", "center", "centre")),
+        "email": col(lambda h: "email" in h or h in ("e-mail", "mail id", "mailid")),
         "test_no": col(lambda h: h in ("simtest number", "simtest no", "simtest no.")),
         "center_rank": col(lambda h: h == "center rank"),
     }
@@ -92,7 +93,8 @@ def parse(rows):
                "air_rank": _int(r[c["air_rank"]]) if c["air_rank"] is not None else None,
                "center_rank": _int(r[c["center_rank"]]) if c["center_rank"] is not None else None,
                "total_score": _num(r[c["total_score"]]) if c["total_score"] is not None else None,
-               "overall": _num(r[c["overall"]])}
+               "overall": _num(r[c["overall"]]),
+               "email": _txt(r[c["email"]]).lower() if c["email"] is not None else ""}
         for key, _, _ in SECTIONS:
             rec[key] = _num(r[c[key]]) if c[key] is not None else None
             rec[key + "_total"] = _num(r[c[key + "_total"]]) if c[key + "_total"] is not None else None
