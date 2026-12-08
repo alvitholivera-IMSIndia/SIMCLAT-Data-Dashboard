@@ -25,6 +25,12 @@ PAGE_SIZE = 100
 FAIL_LIMIT, FAIL_WINDOW = 10, timedelta(minutes=15)
 
 
+def test_key(name):
+    """Orders tests by the number in their name (SimCLAT 41 is newer than SimCLAT 9), not by sheet row order."""
+    m = re.search(r"\d+", name or "")
+    return (int(m.group()) if m else -1, name or "")
+
+
 def _now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -148,7 +154,7 @@ def create_app():
                     overall=r.overall, total=r.total_score, secs=secs)
 
     def result_page(rows, staff):
-        rows = sorted(rows, key=lambda r: r.id, reverse=True)          # newest test first
+        rows = sorted(rows, key=lambda r: (test_key(r.test_name), r.id), reverse=True)   # newest test first
         names = [r.test_name for r in rows]
         sel = request.args.get("test")
         r = next((x for x in rows if x.test_name == sel), rows[0])
@@ -173,10 +179,10 @@ def create_app():
 
     def toppers_data():
         """Top 10 overall and top 5 per Service Center for the latest test (the last one in the sheet)."""
-        last = Result.query.order_by(Result.id.desc()).first()
-        if not last:
+        names = [t for (t,) in db.session.query(Result.test_name).distinct() if t]
+        if not names:
             return None
-        test = last.test_name
+        test = max(names, key=test_key)
         top10 = (Result.query.filter(Result.test_name == test, Result.air_rank.isnot(None))
                  .order_by(Result.air_rank, Result.id).limit(10).all())
         rows = (Result.query.filter(Result.test_name == test, Result.center_rank.isnot(None), Result.center_rank <= 5)
@@ -266,9 +272,8 @@ def create_app():
 
     def centre_ctx(u, paged=True):
         base = scoped(u)
-        tests = [t for t, _ in db.session.query(Result.test_name, func.max(Result.id))
-                 .filter(Result.id.in_(base.with_entities(Result.id)))
-                 .group_by(Result.test_name).order_by(desc(func.max(Result.id))).all()]
+        tests = sorted({t for (t,) in base.with_entities(Result.test_name).distinct() if t},
+                       key=test_key, reverse=True)
         test = request.args.get("test") if request.args.get("test") in tests else (tests[0] if tests else "")
         q = base.filter(Result.test_name == test)
         variants = sorted({v for (v,) in q.with_entities(Result.variant).distinct() if v})
