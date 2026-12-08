@@ -170,7 +170,7 @@ def create_app():
 
     def result_page(rows, staff):
         rows = sorted(rows, key=lambda r: (test_key(r.test_name), r.id), reverse=True)   # newest test first
-        names = [r.test_name for r in rows]
+        names = [r.test_name for r in reversed(rows)]                   # dropdown: oldest first
         sel = request.args.get("test")
         r = next((x for x in rows if x.test_name == sel), rows[0])
         scores = [x.overall for x in rows if x.overall is not None]
@@ -327,7 +327,8 @@ def create_app():
         base = scoped(u)
         tests = sorted({t for (t,) in base.with_entities(Result.test_name).distinct() if t},
                        key=test_key, reverse=True)
-        test = request.args.get("test") if request.args.get("test") in tests else (tests[0] if tests else "")
+        test = request.args.get("test") if request.args.get("test") in tests else (tests[0] if tests else "")   # default: newest
+        tests = list(reversed(tests))                                                                  # dropdown: oldest first
         q = base.filter(Result.test_name == test)
         variants = sorted({v for (v,) in q.with_entities(Result.variant).distinct() if v})
         centers = sorted({c for (c,) in q.with_entities(Result.center).distinct() if c})
