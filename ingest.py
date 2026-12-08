@@ -57,7 +57,8 @@ def parse(rows):
         "total_score": col(lambda h: h == "total score"),
         "overall": col(lambda h: h == "overall marks"),
         "test_name": col(lambda h: h == "simtest name"),
-        "center": col(lambda h: h.startswith("service center")),
+        "center": col(lambda h: h.startswith("service center") or h in ("center name", "centre name", "center", "centre")),
+        "test_no": col(lambda h: h in ("simtest number", "simtest no", "simtest no.")),
         "center_rank": col(lambda h: h == "center rank"),
     }
     for key, _, _ in SECTIONS:
@@ -75,6 +76,9 @@ def parse(rows):
         r = list(r) + [None] * (len(heads) - len(r))
         pin = _txt(r[c["imspin"]]).upper().replace(" ", "")
         tname = _txt(r[c["test_name"]]) if c["test_name"] is not None else ""
+        if not tname and c["test_no"] is not None and _txt(r[c["test_no"]]):
+            n = _num(r[c["test_no"]])
+            tname = f"SimCLAT {int(n) if n is not None and n.is_integer() else _txt(r[c['test_no']])}"
         tid = (_txt(r[c["test_id"]]) if c["test_id"] is not None else "") or tname     # testId can be blank
         if not pin or not tid:
             skipped += 1
