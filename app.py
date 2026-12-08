@@ -10,7 +10,7 @@ from functools import wraps
 
 from flask import (Flask, Response, abort, flash, redirect, render_template,
                    request, send_file, session, url_for)
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, inspect, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import ingest
@@ -27,9 +27,10 @@ GOOD_PCT = 80            # section bar turns green at or above this percentage
 
 
 def test_key(name):
-    """Orders tests by the number in their name (SimCLAT 41 is newer than SimCLAT 9), not by sheet row order."""
-    m = re.search(r"\d+", name or "")
-    return (int(m.group()) if m else -1, name or "")
+    """Orders tests by year, then number: SimCLAT 01 (2028) is newer than SimCLAT 41 (2027), and 41 is newer than 9."""
+    y = re.search(r"\((\d{4})\)", name or "")
+    n = re.search(r"\d+", re.sub(r"\(\d{4}\)", "", name or ""))
+    return (int(y.group(1)) if y else 0, int(n.group()) if n else -1, name or "")
 
 
 def _now():
@@ -65,6 +66,13 @@ def create_app():
     def _init():
         if not state["ready"]:
             db.create_all()
+            try:                                  # existing databases: add the email column once
+                if "email" not in {c["name"] for c in inspect(db.engine).get_columns("results")}:
+                    db.session.execute(text("ALTER TABLE results ADD COLUMN email VARCHAR(255) DEFAULT ''"))
+                    db.session.commit()
+            except Exception as e:
+                db.session.rollback()
+                app.logger.warning("Email column migration skipped: %s", e)
             try:
                 ensure_admin()
             except Exception as e:
@@ -268,13 +276,17 @@ def create_app():
             flash("Too many tries. Please wait 15 minutes and try again.", "err")
             return redirect(url_for("home"))
         pin = re.sub(r"\s+", "", request.form.get("pin", "")).upper()
-        found = pin and db.session.query(Result.id).filter(func.upper(Result.imspin) == pin).first()
-        if found:
+        email = request.form.get("email", "").strip().lower()
+        ok = False
+        if pin and email:
+            rows = Result.query.filter(func.upper(Result.imspin) == pin).all()
+            ok = any(r.email and r.email.strip().lower() == email for r in rows)
+        if ok:
             session.clear()
             session["pin"] = pin
             return redirect(url_for("me"))
         record_fail(key)
-        flash("We couldn't find results for that IMS PIN. Check it and try again.", "err")
+        flash("We couldn't match that IMS PIN and email. Check both and try again.", "err")
         return redirect(url_for("home"))
 
     @app.route("/me")
@@ -421,8 +433,10 @@ def create_app():
     def admin_data(u):
         summary = (db.session.query(Result.test_name, func.count(Result.id), func.count(func.distinct(Result.center)))
                    .group_by(Result.test_name).order_by(func.max(Result.id).desc()).all())
-        return render_template("admin_data.html", u=u, summary=summary, students=db.session.query(
-            func.count(func.distinct(Result.imspin))).scalar() or 0,
+        with_email = db.session.query(func.count(func.distinct(Result.imspin))).filter(
+            Result.email.isnot(None), Result.email != "").scalar() or 0
+        return render_template("admin_data.html", u=u, summary=summary, with_email=with_email,
+            students=db.session.query(func.count(func.distinct(Result.imspin))).scalar() or 0,
             updated=setting("last_updated", "never"), source=setting("last_source", "–"),
             gsheet=ingest.gsheet_configured(), sheet=ingest.RESULTS_SHEET, student_on=student_login_on(),
             toppers_on=toppers_public())
