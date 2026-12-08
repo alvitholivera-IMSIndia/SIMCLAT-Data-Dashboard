@@ -177,16 +177,20 @@ def create_app():
         resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
 
-    def toppers_data():
-        """Top 10 overall and top 5 per Service Center for the latest test (the last one in the sheet)."""
+    def toppers_data(centre_scope="all"):
+        """Top 10 overall (for everyone) and top 5 per Service Center for the latest test.
+        centre_scope: "all" = every centre, or a list of centre names = only those centres (empty list = none)."""
         names = [t for (t,) in db.session.query(Result.test_name).distinct() if t]
         if not names:
             return None
         test = max(names, key=test_key)
         top10 = (Result.query.filter(Result.test_name == test, Result.air_rank.isnot(None))
                  .order_by(Result.air_rank, Result.id).limit(10).all())
-        rows = (Result.query.filter(Result.test_name == test, Result.center_rank.isnot(None), Result.center_rank <= 5)
-                .order_by(Result.center, Result.center_rank, Result.id).all())
+        q = Result.query.filter(Result.test_name == test, Result.center_rank.isnot(None),
+                                Result.center_rank <= 5, Result.center != "")
+        if centre_scope != "all":
+            q = q.filter(func.lower(Result.center).in_([c.lower() for c in centre_scope] or ["\0"]))
+        rows = q.order_by(Result.center, Result.center_rank, Result.id).all()
         centres = {}
         for r in rows:
             if len(centres.setdefault(r.center, [])) < 5:
@@ -214,7 +218,16 @@ def create_app():
     def toppers():
         if not can_see_toppers():
             return redirect(url_for("home"))
-        return render_template("toppers.html", u=current_user(), tp=toppers_data(),
+        u = current_user()
+        if u:
+            scope = "all" if u.sees_all else u.center_list              # staff: own centres (admin: all)
+        elif session.get("pin"):
+            rows = Result.query.filter(func.upper(Result.imspin) == session["pin"]).all()
+            latest = max(rows, key=lambda r: (test_key(r.test_name), r.id)) if rows else None
+            scope = [latest.center] if latest and latest.center else []   # student: own centre only
+        else:
+            scope = []                                                    # public view: Top 10 only
+        return render_template("toppers.html", u=u, tp=toppers_data(scope), own=(scope != "all"),
                                mine={session["pin"]} if session.get("pin") else set())
 
     @app.route("/student-login", methods=["POST"])
