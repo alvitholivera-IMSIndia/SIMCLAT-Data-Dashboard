@@ -23,6 +23,7 @@ from models import LoginAttempt, Meta, Result, SECTIONS, User, db
 
 PAGE_SIZE = 100
 FAIL_LIMIT, FAIL_WINDOW = 10, timedelta(minutes=15)
+GOOD_PCT = 80            # section bar turns green at or above this percentage
 
 
 def test_key(name):
@@ -88,6 +89,11 @@ def create_app():
 
     app.jinja_env.globals["csrf"] = csrf
 
+    @app.template_filter("initials")
+    def initials(name):
+        parts = [p for p in re.split(r"\s+", name or "") if p]
+        return "".join(p[0] for p in parts[:2]).upper() or "?"
+
     @app.template_filter("n")
     def fmt_num(x):
         if x is None:
@@ -149,9 +155,10 @@ def create_app():
         for key, label, short in SECTIONS:
             got, tot = getattr(r, key), getattr(r, key + "_total")
             pct = max(0, min(100, got / tot * 100)) if got is not None and tot else 0   # bar width only
-            secs.append(dict(label=label, short=short, got=got, tot=tot, pct=pct))
+            secs.append(dict(label=label, short=short, got=got, tot=tot, pct=pct, good=pct >= GOOD_PCT))
+        ring = max(0, min(100, r.overall / r.total_score * 100)) if r.overall is not None and r.total_score else 0
         return dict(test=r.test_name, air=r.air_rank, crank=r.center_rank, center=r.center,
-                    overall=r.overall, total=r.total_score, secs=secs)
+                    overall=r.overall, total=r.total_score, secs=secs, ring=ring)
 
     def result_page(rows, staff):
         rows = sorted(rows, key=lambda r: (test_key(r.test_name), r.id), reverse=True)   # newest test first
@@ -166,8 +173,29 @@ def create_app():
             avg_total=next(iter(totals)) if len(totals) == 1 else None,    # shown only if every test has the same maximum
             in_test=Result.query.filter(Result.test_name == r.test_name).count(),
             in_centre=Result.query.filter(Result.test_name == r.test_name, Result.center == r.center).count())
+        badges = []                                   # shown only when earned
+        if r.center and r.center_rank == 1:
+            badges.append(("ok", "Centre topper"))
+        if r.air_rank is not None and r.air_rank <= 10:
+            badges.append(("brand", "AIR top 10"))
+        elif r.air_rank is not None and r.air_rank <= 20:
+            badges.append(("brand", "AIR top 20"))
+        hist = sorted([x for x in rows if x.overall is not None and x.total_score],
+                      key=lambda x: (test_key(x.test_name), x.id))[-8:]
+        trend = None
+        if len(hist) >= 2:
+            pcts = [x.overall / x.total_score * 100 for x in hist]
+            lo, hi = min(pcts), max(pcts)
+            pts = []
+            for i, (x, p) in enumerate(zip(hist, pcts)):
+                m = re.search(r"\d+", x.test_name or "")
+                pts.append(dict(x=round(24 + i * 592 / (len(hist) - 1), 1),
+                                y=round(34 if hi == lo else 56 - (p - lo) / (hi - lo) * 44, 1),
+                                label=m.group() if m else (x.test_name or "")[:6], marks=x.overall,
+                                cur=x.test_name == r.test_name))
+            trend = dict(line=" ".join(f"{p['x']},{p['y']}" for p in pts), dots=pts)
         return render_template("result.html", staff=staff, person=r, tests=names, sel=view(r), stats=stats,
-                               u=current_user() if staff else None)
+                               badges=badges, trend=trend, u=current_user() if staff else None)
 
     @app.route("/logo.jpg")
     def logo():
