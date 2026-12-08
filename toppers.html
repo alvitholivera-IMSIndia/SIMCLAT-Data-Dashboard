@@ -8,9 +8,9 @@
 {% for r in tp.top10 %}<tr class="{{ 'me' if r.imspin in mine }}"><td class="r">{{ r.air_rank|n }}</td><td>{{ r.name }}</td><td>{{ r.center }}</td><td class="r"><b>{{ r.overall|n }}</b> <span class="mute">/ {{ r.total_score|n }}</span></td></tr>{% endfor %}
 </table></div>
 <p class="mute" style="margin-bottom:0">{{ tp.appeared }} students appeared in {{ tp.test }}.</p></div>
-<div class="card" style="max-width:900px;margin:0 auto 16px">
-<h3 style="margin-top:0">Top 5 by Service Center · {{ tp.test }}</h3>
+{% if tp.centres %}<div class="card" style="max-width:900px;margin:0 auto 16px">
+<h3 style="margin-top:0">{{ 'Top 5 in your centre' if own else 'Top 5 by Service Center' }} · {{ tp.test }}</h3>
 <div class="tgrid">{% for c, rs in tp.centres.items() %}<div class="card"><h4>{{ c }}</h4>
-<table class="tl">{% for r in rs %}<tr class="{{ 'me' if r.imspin in mine }}"><td>{{ r.center_rank|n }}</td><td>{{ r.name }}</td><td class="r"><b>{{ r.overall|n }}</b></td></tr>{% endfor %}</table></div>{% endfor %}</div></div>
+<table class="tl">{% for r in rs %}<tr class="{{ 'me' if r.imspin in mine }}"><td>{{ r.center_rank|n }}</td><td>{{ r.name }}</td><td class="r"><b>{{ r.overall|n }}</b></td></tr>{% endfor %}</table></div>{% endfor %}</div></div>{% endif %}
 {% else %}<div class="card">No results loaded yet.</div>{% endif %}
 {% endblock %}
