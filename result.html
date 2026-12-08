@@ -2,21 +2,33 @@
 {% block body %}
 {% if staff %}<p><a href="javascript:history.back()">&larr; Back to the list</a></p>{% endif %}
 <div class="card" style="max-width:820px;margin:0 auto 16px">
-<h2 style="margin:0">{{ person.name }}</h2>
-<div class="mute">{{ person.imspin }} · {{ person.variant }} · Service Center: {{ person.center }}</div>
+<div class="hrow"><div class="avatar">{{ person.name|initials }}</div>
+<div><h2 style="margin:0">{{ person.name }}</h2>
+<div class="mute">{{ person.imspin }} · {{ person.variant }}{% if person.variant %} · {% endif %}Service Center: {{ person.center }}</div></div></div>
 {% if tests|length > 1 %}<form method="get" style="margin-top:12px"><label>Test</label>
 <select name="test" onchange="this.form.submit()">{% for t in tests %}<option {{ 'selected' if t == sel.test }}>{{ t }}</option>{% endfor %}</select></form>
 {% else %}<div style="margin-top:12px;font-weight:600">{{ sel.test }}</div>{% endif %}
+<div class="hero">
+<svg class="ring" width="132" height="132" viewBox="0 0 110 110" role="img" aria-label="Overall marks {{ sel.overall|n }} out of {{ sel.total|n }}">
+<circle cx="55" cy="55" r="42" fill="none" stroke="var(--soft)" stroke-width="10"/>
+<circle cx="55" cy="55" r="42" fill="none" stroke="var(--brand)" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{ (sel.ring * 2.639)|round(1) }} 263.9" transform="rotate(-90 55 55)"/>
+<text x="55" y="55" text-anchor="middle" style="font-size:20px;font-weight:700">{{ sel.overall|n }}</text>
+<text x="55" y="72" text-anchor="middle" class="sub">out of {{ sel.total|n }}</text></svg>
 <div class="stats">
 <div class="stat"><span class="mute">AIR rank</span><b>{{ sel.air|n }}</b><span class="mute">of {{ stats.in_test }} students</span></div>
 <div class="stat"><span class="mute">{{ sel.center }} rank</span><b>{{ sel.crank|n }}</b><span class="mute">of {{ stats.in_centre }} students</span></div>
-<div class="stat"><span class="mute">Overall marks</span><b>{{ sel.overall|n }} <span class="mute" style="font-size:14px;font-weight:400">/ {{ sel.total|n }}</span></b></div>
-</div>
-<div class="stats">
 <div class="stat"><span class="mute">SimCLATs appeared</span><b>{{ stats.n_tests }}</b></div>
 <div class="stat"><span class="mute">Average marks, all SimCLATs</span><b>{{ stats.avg|n }}{% if stats.avg_total %} <span class="mute" style="font-size:14px;font-weight:400">/ {{ stats.avg_total|n }}</span>{% endif %}</b></div>
-</div>
+</div></div>
+{% if badges %}<div class="chips" style="margin:0 0 16px">{% for kind, text in badges %}<span class="chip {{ kind }}">{{ text }}</span>{% endfor %}</div>{% endif %}
 {% for s in sel.secs %}<div class="sec"><div class="top"><span>{{ s.label }}</span><span><b>{{ s.got|n }}</b> <span class="mute">/ {{ s.tot|n }}</span></span></div>
-<div class="bar"><i style="width:{{ s.pct }}%"></i></div></div>{% endfor %}
+<div class="bar"><i class="{{ 'good' if s.good else 'mid' }}" style="width:{{ s.pct }}%"></i></div></div>{% endfor %}
+<div class="legend"><span><b style="background:#1D9E75"></b>80% or more</span><span><b style="background:#BA7517"></b>Below 80%</span></div>
+{% if trend %}<div style="border-top:1px solid var(--line);padding-top:12px"><div style="font-weight:700;margin-bottom:4px">Overall marks across your SimCLATs</div>
+<svg viewBox="0 0 640 86" width="100%" role="img" aria-label="Trend of overall marks across SimCLATs">
+<polyline points="{{ trend.line }}" fill="none" stroke="var(--mute)" stroke-width="2"/>
+{% for d in trend.dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ 6 if d.cur else 4 }}" fill="{{ 'var(--brand)' if d.cur else 'var(--mute)' }}"><title>SimCLAT {{ d.label }}: {{ d.marks|n }}</title></circle>
+<text x="{{ d.x }}" y="82" text-anchor="middle" style="font-size:12px;fill:var(--mute)">{{ d.label }}</text>{% endfor %}</svg>
+<div class="mute">Each dot is a SimCLAT, shown as a share of its maximum marks. The red dot is the test you are viewing.</div></div>{% endif %}
 {% if not staff %}<p style="margin-bottom:0"><a class="btn ghost" href="{{ url_for('toppers') }}">See the toppers</a></p>{% endif %}
 </div>{% endblock %}
