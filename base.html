@@ -4,8 +4,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>{% block title %}SimCLAT results{% endblock %}</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2933;--mute:#6b7785;--line:#dde2e8;--brand:#1a73e8;--soft:#eef2f7;--err:#c0392b;--ok:#1e8e3e}
-@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#98a2b0;--line:#323a45;--brand:#6ea8ff;--soft:#262d38;--err:#ff7b6b;--ok:#5fd486}}
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2933;--mute:#6b7785;--line:#dde2e8;--brand:#d62828;--soft:#eef2f7;--err:#c0392b;--ok:#1e8e3e}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#98a2b0;--line:#323a45;--brand:#ff6b6b;--soft:#262d38;--err:#ff7b6b;--ok:#5fd486}}
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
 header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
 header h1{font-size:16px;margin:0;flex:1}header a{color:var(--brand);text-decoration:none}
@@ -33,6 +33,22 @@ table.plain{border-collapse:collapse;width:100%}table.plain td,table.plain th{pa
 .stat{background:var(--soft);border-radius:8px;padding:12px 14px}.stat b{display:block;font-size:26px;font-weight:600}
 .bar{height:8px;background:var(--soft);border-radius:4px}.bar i{display:block;height:8px;background:var(--brand);border-radius:4px}
 .sec{margin-bottom:14px}.sec .top{display:flex;justify-content:space-between;margin-bottom:4px}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.hrow{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{font-size:12px;padding:4px 10px;border-radius:8px;background:var(--soft);color:var(--ink)}
+.chip.ok{background:#e6f4ea;color:#1e8e3e}.chip.brand{background:#fdecea;color:#c0392b}
+@media(prefers-color-scheme:dark){.chip.ok{background:#1e3a2a;color:#5fd486}.chip.brand{background:#3b2223;color:#ff9d92}}
+.hero{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:14px 0}.hero .stats{flex:1;min-width:230px;margin:0}
+.ring text{fill:var(--ink)}.ring .sub{fill:var(--mute);font-size:11px}
+.bar i.good{background:#1D9E75}.bar i.mid{background:#BA7517}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:-4px 0 14px}.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:8px 0 18px}
+.pod{flex:1;max-width:190px;text-align:center}.pod .av{width:46px;height:46px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.pod .nm{font-weight:700;font-size:13px}.pod .blk{margin-top:8px;border-radius:8px 8px 0 0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+.p1 .av,.p1 .blk{background:#FAC775;color:#412402}.p2 .av,.p2 .blk{background:#D3D1C7;color:#2C2C2A}.p3 .av,.p3 .blk{background:#F5C4B3;color:#4A1B0C}
+.p1 .av{width:56px;height:56px;font-size:16px}.p1 .blk{height:96px}.p2 .blk{height:64px}.p3 .blk{height:46px}.crown{font-size:20px;line-height:1;color:#BA7517}
+.chipc{background:var(--soft);padding:2px 8px;border-radius:8px;font-size:12px}
+.hl{background:var(--soft);color:var(--brand);font-weight:700}
 .pager{display:flex;gap:12px;align-items:center;margin-top:12px}
 </style></head><body>
 <header><a class="logo" href="{{ url_for('home') }}"><img src="{{ url_for('logo') }}" alt="IMS get.set.law"></a><h1>SimCLAT results</h1>
