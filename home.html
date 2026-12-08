@@ -3,9 +3,10 @@
 <div style="text-align:center;margin-top:20px"><span class="logo big"><img src="{{ url_for('logo') }}" alt="IMS get.set.law"></span></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;max-width:760px;margin:40px auto">
 <div class="card"><h2 style="margin-top:0">Students</h2>
-{% if student_on %}<p class="mute">Enter your IMS PIN to see your SimCLAT results.</p>
+{% if student_on %}<p class="mute">Enter your IMS PIN and the email registered with IMS.</p>
 <form method="post" action="{{ url_for('student_login') }}"><input type="hidden" name="csrf" value="{{ csrf() }}">
 <label>IMS PIN</label><input name="pin" placeholder="IMS0000000000" required autofocus autocomplete="off" style="width:100%;margin-bottom:12px">
+<label>Registered email</label><input name="email" type="email" placeholder="name@example.com" required autocomplete="off" style="width:100%;margin-bottom:12px">
 <button style="width:100%">View my results</button></form>
 {% else %}<p class="mute">Student login is switched off right now.</p>{% endif %}</div>
 <div class="card"><h2 style="margin-top:0">Centre heads and staff</h2>
