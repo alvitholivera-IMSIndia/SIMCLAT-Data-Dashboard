@@ -45,6 +45,7 @@ class Result(db.Model):
     branch = db.Column(db.String(160), default="")
     variant = db.Column(db.String(200), default="")
     center = db.Column(db.String(160), index=True, default="")
+    email = db.Column(db.String(255), default="")       # student's registered email, used as the login password
     air_rank = db.Column(db.Integer)
     center_rank = db.Column(db.Integer)
     total_score = db.Column(db.Float)
