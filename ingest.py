@@ -64,7 +64,9 @@ def parse(rows):
         w = SECTION_WORDS[key]
         c[key + "_total"] = col(lambda h, w=w: w in h and "total" in h)
         c[key] = col(lambda h, w=w: w in h and "total" not in h)
-    missing = [k for k in ("imspin", "test_id", "name", "center", "overall") if c[k] is None]
+    missing = [k for k in ("imspin", "name", "center", "overall") if c[k] is None]
+    if c["test_id"] is None and c["test_name"] is None:
+        missing.append("testId or SimTest Name")
     if missing:
         raise ValueError("Missing columns in the sheet: " + ", ".join(missing))
 
@@ -72,12 +74,13 @@ def parse(rows):
     for r in rows[hdr + 1:]:
         r = list(r) + [None] * (len(heads) - len(r))
         pin = _txt(r[c["imspin"]]).upper().replace(" ", "")
-        tid = _txt(r[c["test_id"]])
+        tname = _txt(r[c["test_name"]]) if c["test_name"] is not None else ""
+        tid = (_txt(r[c["test_id"]]) if c["test_id"] is not None else "") or tname     # testId can be blank
         if not pin or not tid:
             skipped += 1
             continue
         rec = {"imspin": pin, "test_id": tid,
-               "test_name": _txt(r[c["test_name"]]) if c["test_name"] is not None else tid,
+               "test_name": tname or tid,
                "name": _txt(r[c["name"]]),
                "branch": _txt(r[c["branch"]]) if c["branch"] is not None else "",
                "variant": _txt(r[c["variant"]]) if c["variant"] is not None else "",
@@ -119,10 +122,16 @@ def rows_from_gsheet():
     creds = service_account.Credentials.from_service_account_info(
         json.loads(sa), scopes=["https://www.googleapis.com/auth/spreadsheets.readonly"])
     creds.refresh(Request())
-    url = f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/{requests.utils.quote(RESULTS_SHEET)}"
+    tab = "'" + RESULTS_SHEET.replace("'", "''") + "'"          # 'Master File' works, Master File may not
+    url = f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/{requests.utils.quote(tab, safe='')}"
     r = requests.get(url, headers={"Authorization": f"Bearer {creds.token}"},
                      params={"valueRenderOption": "UNFORMATTED_VALUE"}, timeout=60)
-    r.raise_for_status()
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("error", {}).get("message", "")
+        except ValueError:
+            detail = r.text[:200]
+        raise ValueError(f"Google Sheets said {r.status_code}: {detail}")
     return r.json().get("values", [])
 
 
