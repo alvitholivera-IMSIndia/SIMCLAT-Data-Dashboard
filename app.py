@@ -233,22 +233,16 @@ def create_app():
         return dict(test=test, top10=top10, centres=centres,
                     appeared=Result.query.filter(Result.test_name == test).count())
 
-    # ---------- public landing page ----------
-    # Students no longer log in: the site opens straight on the toppers page.
-    # Individual results stay behind the staff login.
+    # ---------- entry point ----------
+    # Staff-only site: the first page is the staff login; everything else needs a login.
     @app.route("/")
     def home():
-        if current_user():
-            return redirect(url_for("centre"))
-        return redirect(url_for("toppers"))
+        return redirect(url_for("centre") if current_user() else url_for("staff_login"))
 
     @app.route("/toppers")
-    def toppers():
-        u = current_user()
-        if u:
-            scope = "all" if u.sees_all else u.center_list      # staff: own centres (admin: all)
-        else:
-            scope = []                                           # visitors: Top 10 only
+    @staff_required()
+    def toppers(u):
+        scope = "all" if u.sees_all else u.center_list          # staff: own centres (admin: all)
         return render_template("toppers.html", u=u, tp=toppers_data(scope), own=(scope != "all"), mine=set())
 
     @app.route("/logout", methods=["POST"])
@@ -259,6 +253,8 @@ def create_app():
     # ---------- staff ----------
     @app.route("/login", methods=["GET", "POST"])
     def staff_login():
+        if request.method == "GET" and current_user():
+            return redirect(url_for("centre"))
         if request.method == "POST":
             key = client_key("staff")
             if too_many(key):
