@@ -54,7 +54,6 @@ table.plain{border-collapse:collapse;width:100%}table.plain td,table.plain th{pa
 <header><a class="logo" href="{{ url_for('home') }}"><img src="{{ url_for('logo') }}" alt="IMS get.set.law"></a><h1>SimCLAT results</h1>
 {% if u is defined and u %}<span class="mute">{{ u.email }}</span><a href="{{ url_for('centre') }}">Students</a><a href="{{ url_for('toppers') }}">Toppers</a>
 {% if u.is_admin %}<a href="{{ url_for('admin_users') }}">Users</a><a href="{{ url_for('admin_data') }}">Data</a>{% endif %}{% endif %}
-{% if not (u is defined and u) %}<a href="{{ url_for('staff_login') }}">Staff login</a>{% endif %}
 {% if u is defined and u %}<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="ghost">Log out</button></form>{% endif %}</header>
 <main>{% for c, m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
 {% block body %}{% endblock %}</main>
