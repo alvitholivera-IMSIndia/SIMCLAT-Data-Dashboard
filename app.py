@@ -10,7 +10,7 @@ from functools import wraps
 
 from flask import (Flask, Response, abort, flash, redirect, render_template,
                    request, send_file, session, url_for)
-from sqlalchemy import desc, func, inspect, text
+from sqlalchemy import desc, false, func, inspect, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import ingest
@@ -153,7 +153,8 @@ def create_app():
         q = Result.query
         if u.sees_all:
             return q
-        return q.filter(func.lower(Result.center).in_([c.lower() for c in u.center_list] or ["\0"]))
+        names = [c.lower() for c in u.center_list]
+        return q.filter(func.lower(Result.center).in_(names)) if names else q.filter(false())     # no centres = no rows
 
     def view(r):
         secs = []
@@ -222,7 +223,8 @@ def create_app():
         q = Result.query.filter(Result.test_name == test, Result.center_rank.isnot(None),
                                 Result.center_rank <= 5, Result.center != "")
         if centre_scope != "all":
-            q = q.filter(func.lower(Result.center).in_([c.lower() for c in centre_scope] or ["\0"]))
+            names = [c.lower() for c in centre_scope]
+            q = q.filter(func.lower(Result.center).in_(names)) if names else q.filter(false())   # none = no rows
         rows = q.order_by(Result.center, Result.center_rank, Result.id).all()
         centres = {}
         for r in rows:
