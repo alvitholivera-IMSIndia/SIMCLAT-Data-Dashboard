@@ -131,9 +131,6 @@ def create_app():
         m = db.session.get(Meta, key)
         return m.value if m else default
 
-    def student_login_on():
-        return setting("student_login", "on") == "on"
-
     def current_user():
         uid = session.get("uid")
         u = db.session.get(User, uid) if uid else None
@@ -168,7 +165,7 @@ def create_app():
         return dict(test=r.test_name, air=r.air_rank, crank=r.center_rank, center=r.center,
                     overall=r.overall, total=r.total_score, secs=secs, ring=ring)
 
-    def result_page(rows, staff):
+    def result_page(rows):
         rows = sorted(rows, key=lambda r: (test_key(r.test_name), r.id), reverse=True)   # newest test first
         names = [r.test_name for r in reversed(rows)]                   # dropdown: oldest first
         sel = request.args.get("test")
@@ -202,8 +199,8 @@ def create_app():
                                 label=m.group() if m else (x.test_name or "")[:6], marks=x.overall,
                                 cur=x.test_name == r.test_name))
             trend = dict(line=" ".join(f"{p['x']},{p['y']}" for p in pts), dots=pts)
-        return render_template("result.html", staff=staff, person=r, tests=names, sel=view(r), stats=stats,
-                               badges=badges, trend=trend, u=current_user() if staff else None)
+        return render_template("result.html", staff=True, person=r, tests=names, sel=view(r), stats=stats,
+                               badges=badges, trend=trend, u=current_user())
 
     @app.route("/logo.jpg")
     def logo():
@@ -238,17 +235,14 @@ def create_app():
         return setting("public_toppers", "off") == "on"
 
     def can_see_toppers():
-        return bool(current_user() or (session.get("pin") and student_login_on()) or toppers_public())
+        return bool(current_user() or toppers_public())
 
-    # ---------- home / student ----------
+    # ---------- home / toppers ----------
     @app.route("/")
     def home():
         if current_user():
             return redirect(url_for("centre"))
-        if session.get("pin") and student_login_on():
-            return redirect(url_for("me"))
-        return render_template("home.html", student_on=student_login_on(),
-                               show_toppers=toppers_public())
+        return render_template("home.html", show_toppers=toppers_public())
 
     @app.route("/toppers")
     def toppers():
@@ -257,49 +251,9 @@ def create_app():
         u = current_user()
         if u:
             scope = "all" if u.sees_all else u.center_list              # staff: own centres (admin: all)
-        elif session.get("pin"):
-            rows = Result.query.filter(func.upper(Result.imspin) == session["pin"]).all()
-            latest = max(rows, key=lambda r: (test_key(r.test_name), r.id)) if rows else None
-            scope = [latest.center] if latest and latest.center else []   # student: own centre only
         else:
             scope = []                                                    # public view: Top 10 only
-        return render_template("toppers.html", u=u, tp=toppers_data(scope), own=(scope != "all"),
-                               mine={session["pin"]} if session.get("pin") else set())
-
-    @app.route("/student-login", methods=["POST"])
-    def student_login():
-        if not student_login_on():
-            flash("Student login is switched off right now.", "err")
-            return redirect(url_for("home"))
-        key = client_key("stu")
-        if too_many(key):
-            flash("Too many tries. Please wait 15 minutes and try again.", "err")
-            return redirect(url_for("home"))
-        pin = re.sub(r"\s+", "", request.form.get("pin", "")).upper()
-        email = request.form.get("email", "").strip().lower()
-        ok = False
-        if pin and email:
-            rows = Result.query.filter(func.upper(Result.imspin) == pin).all()
-            ok = any(r.email and r.email.strip().lower() == email for r in rows)
-        if ok:
-            session.clear()
-            session["pin"] = pin
-            return redirect(url_for("me"))
-        record_fail(key)
-        flash("We couldn't match that IMS PIN and email. Check both and try again.", "err")
-        return redirect(url_for("home"))
-
-    @app.route("/me")
-    def me():
-        pin = session.get("pin")
-        if not pin or not student_login_on():
-            session.pop("pin", None)
-            return redirect(url_for("home"))
-        rows = Result.query.filter(func.upper(Result.imspin) == pin).all()
-        if not rows:
-            session.pop("pin", None)
-            return redirect(url_for("home"))
-        return result_page(rows, staff=False)
+        return render_template("toppers.html", u=u, tp=toppers_data(scope), own=(scope != "all"), mine=set())
 
     @app.route("/logout", methods=["POST"])
     def logout():
@@ -379,7 +333,7 @@ def create_app():
         rows = scoped(u).filter(func.upper(Result.imspin) == pin.upper()).all()
         if not rows:
             abort(404)
-        return result_page(rows, staff=True)
+        return result_page(rows)
 
     # ---------- admin ----------
     @app.route("/admin/users")
@@ -434,12 +388,10 @@ def create_app():
     def admin_data(u):
         summary = (db.session.query(Result.test_name, func.count(Result.id), func.count(func.distinct(Result.center)))
                    .group_by(Result.test_name).order_by(func.max(Result.id).desc()).all())
-        with_email = db.session.query(func.count(func.distinct(Result.imspin))).filter(
-            Result.email.isnot(None), Result.email != "").scalar() or 0
-        return render_template("admin_data.html", u=u, summary=summary, with_email=with_email,
+        return render_template("admin_data.html", u=u, summary=summary,
             students=db.session.query(func.count(func.distinct(Result.imspin))).scalar() or 0,
             updated=setting("last_updated", "never"), source=setting("last_source", "–"),
-            gsheet=ingest.gsheet_configured(), sheet=ingest.RESULTS_SHEET, student_on=student_login_on(),
+            gsheet=ingest.gsheet_configured(), sheet=ingest.RESULTS_SHEET,
             toppers_on=toppers_public())
 
     def _run(loader, label):
@@ -464,17 +416,6 @@ def create_app():
     @staff_required(admin=True)
     def admin_sync(u):
         _run(ingest.rows_from_gsheet, "Google Sheet")
-        return redirect(url_for("admin_data"))
-
-    @app.route("/admin/data/student-login", methods=["POST"])
-    @staff_required(admin=True)
-    def admin_student_login(u):
-        new = "off" if student_login_on() else "on"
-        m = db.session.get(Meta, "student_login") or Meta(key="student_login")
-        m.value = new
-        db.session.add(m)
-        db.session.commit()
-        flash(f"Student login is now {new}", "ok")
         return redirect(url_for("admin_data"))
 
     @app.route("/admin/data/public-toppers", methods=["POST"])
