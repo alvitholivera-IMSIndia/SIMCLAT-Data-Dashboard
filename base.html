@@ -60,7 +60,7 @@ table.plain{border-collapse:collapse;width:100%}table.plain td,table.plain th{pa
 <script>
 document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(!b)return;
 var t=document.getElementById(b.getAttribute("data-copy"));if(!t)return;
-var text=Array.prototype.map.call(t.rows,function(r){return Array.prototype.map.call(r.cells,function(c){return c.innerText.trim()}).join("\t")}).join("\n");
+var head=t.getAttribute("data-head"),rs=Array.prototype.slice.call(t.rows);if(head){rs=rs.filter(function(r){return r.parentNode.tagName!=="THEAD"})}var text=(head?head+"\n":"")+rs.map(function(r){return Array.prototype.map.call(r.cells,function(c){var v=c.getAttribute("data-v");return v!==null?v:c.innerText.trim()}).join("\t")}).join("\n");
 function done(ok){var o=b.textContent;b.textContent=ok?"Copied!":"Copy failed";setTimeout(function(){b.textContent=o},1500)}
 function fb(){var ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(x){}document.body.removeChild(ta);done(ok)}
 if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){done(true)},fb)}else{fb()}});
