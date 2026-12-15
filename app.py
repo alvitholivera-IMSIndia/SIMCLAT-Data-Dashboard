@@ -24,6 +24,9 @@ from models import LoginAttempt, Meta, Result, SECTIONS, User, db
 PAGE_SIZE = 100
 FAIL_LIMIT, FAIL_WINDOW = 10, timedelta(minutes=15)
 GOOD_PCT = 80            # section bar turns green at or above this percentage
+# Section maximum used when the sheet has no "Total" column for a subject, and the short names shown in the student table
+DEFAULT_TOTALS = {"eng": 24, "ca": 30, "legal": 30, "logical": 24, "quant": 12}
+SHEET_SHORT = {"eng": "EL", "ca": "CA & GK", "legal": "LA", "logical": "LR", "quant": "QA"}
 
 
 def test_key(name):
@@ -31,6 +34,11 @@ def test_key(name):
     y = re.search(r"\((\d{4})\)", name or "")
     n = re.search(r"\d+", re.sub(r"\(\d{4}\)", "", name or ""))
     return (int(y.group(1)) if y else 0, int(n.group()) if n else -1, name or "")
+
+
+def mean(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
 
 
 def _now():
@@ -66,13 +74,17 @@ def create_app():
     def _init():
         if not state["ready"]:
             db.create_all()
-            try:                                  # existing databases: add the email column once
-                if "email" not in {c["name"] for c in inspect(db.engine).get_columns("results")}:
-                    db.session.execute(text("ALTER TABLE results ADD COLUMN email VARCHAR(255) DEFAULT ''"))
-                    db.session.commit()
+            try:                                  # existing databases: add columns that were introduced later, once
+                new_cols = {"email": "VARCHAR(255) DEFAULT ''", "overall_att": "FLOAT", "eng_att": "FLOAT", "ca_att": "FLOAT",
+                            "legal_att": "FLOAT", "logical_att": "FLOAT", "quant_att": "FLOAT"}
+                have = {c["name"] for c in inspect(db.engine).get_columns("results")}
+                for col_name, ddl in new_cols.items():
+                    if col_name not in have:
+                        db.session.execute(text(f"ALTER TABLE results ADD COLUMN {col_name} {ddl}"))
+                db.session.commit()
             except Exception as e:
                 db.session.rollback()
-                app.logger.warning("Email column migration skipped: %s", e)
+                app.logger.warning("Column migration skipped: %s", e)
             try:
                 ensure_admin()
             except Exception as e:
@@ -156,52 +168,53 @@ def create_app():
         names = [c.lower() for c in u.center_list]
         return q.filter(func.lower(Result.center).in_(names)) if names else q.filter(false())     # no centres = no rows
 
-    def view(r):
-        secs = []
-        for key, label, short in SECTIONS:
-            got, tot = getattr(r, key), getattr(r, key + "_total")
-            pct = max(0, min(100, got / tot * 100)) if got is not None and tot else 0   # bar width only
-            secs.append(dict(label=label, short=short, got=got, tot=tot, pct=pct, good=pct >= GOOD_PCT))
-        ring = max(0, min(100, r.overall / r.total_score * 100)) if r.overall is not None and r.total_score else 0
-        return dict(test=r.test_name, air=r.air_rank, crank=r.center_rank, center=r.center,
-                    overall=r.overall, total=r.total_score, secs=secs, ring=ring)
+    def student_table(rows):
+        """Everything the student page and its CSV need: cards, the dropdown, one line per SimCLAT and the average line."""
+        mine = {r.test_name: r for r in rows}
+        all_tests = sorted({t for (t,) in db.session.query(Result.test_name).distinct() if t}, key=test_key)   # SimCLAT 01, 02, 03 ...
+        done = [t for t in all_tests if t in mine]                                                            # the ones this student took
+        sel = request.args.get("test", "all")
+        if sel == "last5":
+            names = done[-5:]
+        elif sel in all_tests:
+            names = [sel]
+        else:
+            sel, names = "all", all_tests
+        lines = []
+        for t in names:
+            r = mine.get(t)
+            if r is None:
+                lines.append(dict(test=t, done=False))
+                continue
+            secs = []
+            for key, _, _ in SECTIONS:
+                tot = getattr(r, key + "_total") or DEFAULT_TOTALS[key]
+                got = getattr(r, key)
+                secs.append(dict(att=getattr(r, key + "_att"), got=got, tot=tot,
+                                 good=got is not None and got / tot * 100 >= GOOD_PCT))
+            lines.append(dict(test=t, done=True, air=r.air_rank, overall=r.overall, overall_att=r.overall_att,
+                              total=r.total_score, secs=secs))
+        shown = [x for x in lines if x["done"]]
+        avg = None
+        if len(shown) > 1:
+            avg = dict(overall=mean(x["overall"] for x in shown), overall_att=mean(x["overall_att"] for x in shown),
+                       secs=[dict(att=mean(x["secs"][i]["att"] for x in shown), got=mean(x["secs"][i]["got"] for x in shown))
+                             for i in range(len(SECTIONS))])
+        maxima = {r.total_score for r in rows if r.total_score}
+        cards = dict(conducted=len(all_tests), attempted=len(done),
+                     avg=mean(mine[t].overall for t in done), last5=mean(mine[t].overall for t in done[-5:]),
+                     total=next(iter(maxima)) if len(maxima) == 1 else None)
+        return dict(sel=sel, all_tests=all_tests, lines=lines, avg=avg, cards=cards)
 
     def result_page(rows, staff):
-        rows = sorted(rows, key=lambda r: (test_key(r.test_name), r.id), reverse=True)   # newest test first
-        names = [r.test_name for r in reversed(rows)]                   # dropdown: oldest first
-        sel = request.args.get("test")
-        r = next((x for x in rows if x.test_name == sel), rows[0])
-        scores = [x.overall for x in rows if x.overall is not None]
-        totals = {x.total_score for x in rows if x.total_score is not None}
-        stats = dict(
-            n_tests=len(rows),
-            avg=sum(scores) / len(scores) if scores else None,
-            avg_total=next(iter(totals)) if len(totals) == 1 else None,    # shown only if every test has the same maximum
-            in_test=Result.query.filter(Result.test_name == r.test_name).count(),
-            in_centre=Result.query.filter(Result.test_name == r.test_name, Result.center == r.center).count())
-        badges = []                                   # shown only when earned
-        if r.center and r.center_rank == 1:
-            badges.append(("ok", "Centre topper"))
-        if r.air_rank is not None and r.air_rank <= 10:
-            badges.append(("brand", "AIR top 10"))
-        elif r.air_rank is not None and r.air_rank <= 20:
-            badges.append(("brand", "AIR top 20"))
-        hist = sorted([x for x in rows if x.overall is not None and x.total_score],
-                      key=lambda x: (test_key(x.test_name), x.id))[-8:]
-        trend = None
-        if len(hist) >= 2:
-            pcts = [x.overall / x.total_score * 100 for x in hist]
-            lo, hi = min(pcts), max(pcts)
-            pts = []
-            for i, (x, p) in enumerate(zip(hist, pcts)):
-                m = re.search(r"\d+", x.test_name or "")
-                pts.append(dict(x=round(24 + i * 592 / (len(hist) - 1), 1),
-                                y=round(34 if hi == lo else 56 - (p - lo) / (hi - lo) * 44, 1),
-                                label=m.group() if m else (x.test_name or "")[:6], marks=x.overall,
-                                cur=x.test_name == r.test_name))
-            trend = dict(line=" ".join(f"{p['x']},{p['y']}" for p in pts), dots=pts)
-        return render_template("result.html", staff=staff, person=r, tests=names, sel=view(r), stats=stats,
-                               badges=badges, trend=trend, u=current_user() if staff else None)
+        person = max(rows, key=lambda r: (test_key(r.test_name), r.id))          # latest row carries the current centre / variant
+        data = student_table(rows)
+        heads = [dict(key=k, short=SHEET_SHORT[k]) for k, _, _ in SECTIONS]
+        flat = ["SimCLAT", "AIR", "Overall Questions Attempted", "Overall Score"]
+        for h in heads:
+            flat += [h["short"] + " Questions Attempted", h["short"] + " Marks"]
+        return render_template("result.html", staff=staff, person=person, heads=heads, flat_head="\t".join(flat),
+                               good_pct=GOOD_PCT, u=current_user() if staff else None, **data)
 
     @app.route("/logo.jpg")
     def logo():
@@ -327,6 +340,42 @@ def create_app():
             abort(404)
         return result_page(rows, staff=True)
 
+    def _n(x):
+        return int(x) if isinstance(x, float) and x.is_integer() else x
+
+    @app.route("/centre/student-csv/<pin>")
+    @staff_required()
+    def centre_student_csv(u, pin):
+        rows = scoped(u).filter(func.upper(Result.imspin) == pin.upper()).all()
+        if not rows:
+            abort(404)
+        d = student_table(rows)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        head = ["SimCLAT", "AIR", "Overall Questions Attempted", "Overall Score"]
+        for k, _, _ in SECTIONS:
+            head += [f"{SHEET_SHORT[k]} Questions Attempted", f"{SHEET_SHORT[k]} Marks"]
+        w.writerow(head)
+        for x in d["lines"]:
+            if not x["done"]:
+                w.writerow([_safe(x["test"]), "Not attempted"])
+                continue
+            line = [_safe(x["test"]), x["air"], _n(x["overall_att"]), _n(x["overall"])]
+            for sc in x["secs"]:
+                line += [_n(sc["att"]), _n(sc["got"])]
+            w.writerow(line)
+        if d["avg"]:
+            a = d["avg"]
+            line = ["Average (attempted)", "", None if a["overall_att"] is None else round(a["overall_att"], 2),
+                    None if a["overall"] is None else round(a["overall"], 2)]
+            for sc in a["secs"]:
+                line += [None if sc["att"] is None else round(sc["att"], 2), None if sc["got"] is None else round(sc["got"], 2)]
+            w.writerow(line)
+        person = max(rows, key=lambda r: (test_key(r.test_name), r.id))
+        fname = re.sub(r"[^A-Za-z0-9_-]+", "-", person.imspin or "student")
+        return Response("\ufeff" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f"attachment; filename=simclat-{fname}-{date.today():%Y-%m-%d}.csv"})
+
     # ---------- admin ----------
     @app.route("/admin/users")
     @staff_required(admin=True)
@@ -391,6 +440,8 @@ def create_app():
         try:
             n, skipped = ingest.store(loader(), label)
             flash(f"Loaded {n} results from {label}." + (f" Skipped {skipped} rows without IMS PIN or test id." if skipped else ""), "ok")
+            for note in ingest.NOTES:
+                flash(note, "err")
         except Exception as e:
             db.session.rollback()
             flash(f"Import failed: {e}", "err")
