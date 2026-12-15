@@ -12,8 +12,19 @@ import openpyxl
 from models import Meta, Result, SECTIONS, db
 
 RESULTS_SHEET = os.environ.get("RESULTS_SHEET", "Batch")
-SECTION_WORDS = {"eng": "english", "ca": "current affairs", "legal": "legal",
-                 "logical": "logical", "quant": "quantitative"}
+# How each subject can be written in a header. Both full names ("English Language") and the short
+# names used in the sheet ("EL", "CA & GK", "LA", "LR", "QA") are understood.
+SECTION_TOKENS = {"eng": ("english", "el"),
+                  "ca": ("current affairs", "ca & gk", "ca&gk", "ca and gk", "gk"),
+                  "legal": ("legal", "la"),
+                  "logical": ("logical", "lr"),
+                  "quant": ("quantitative", "quant", "qa")}
+NOTES = []        # what the last import had to guess; shown to the admin after an upload
+
+
+def _is(h, key):
+    """True if header text h belongs to subject `key` (whole words only, so 'el' is not found in 'overall')."""
+    return any(re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", h) for t in SECTION_TOKENS[key])
 
 
 def _norm(v):
@@ -55,23 +66,32 @@ def parse(rows):
         "branch": col(lambda h: h == "branch"),
         "variant": col(lambda h: h == "variant"),
         "total_score": col(lambda h: h == "total score"),
-        "overall": col(lambda h: h == "overall marks"),
+        "overall": col(lambda h: h in ("overall marks", "overall score")),
         "test_name": col(lambda h: h == "simtest name"),
         "center": col(lambda h: h.startswith("service center") or h in ("center name", "centre name", "center", "centre")),
         "email": col(lambda h: "email" in h or h in ("e-mail", "mail id", "mailid")),
         "test_no": col(lambda h: h in ("simtest number", "simtest no", "simtest no.")),
         "center_rank": col(lambda h: h == "center rank"),
     }
-    for key, _, _ in SECTIONS:
-        w = SECTION_WORDS[key]
-        c[key + "_total"] = col(lambda h, w=w: w in h and "total" in h)
-        c[key] = col(lambda h, w=w: w in h and "total" not in h)
+    c["overall_att"] = col(lambda h: "overall" in h and "attempt" in h)
+    NOTES.clear()
+    for key, label, _ in SECTIONS:
+        c[key + "_att"] = col(lambda h, k=key: _is(h, k) and "attempt" in h)
+        c[key + "_total"] = col(lambda h, k=key: _is(h, k) and "total" in h and "attempt" not in h and "marks" not in h)
+        c[key] = col(lambda h, k=key: _is(h, k) and "attempt" not in h and "total" not in h)
+        if c[key] is None:                    # some sheets call the obtained marks "<subject> Total Marks"
+            c[key] = col(lambda h, k=key: _is(h, k) and "attempt" not in h and "total marks" in h)
+            if c[key] is not None:
+                NOTES.append(f"Read '{rows[hdr][c[key]]}' as the marks obtained in {label}.")
     missing = [k for k in ("imspin", "name", "center", "overall") if c[k] is None]
     if c["test_id"] is None and c["test_name"] is None:
         missing.append("testId or SimTest Name")
     if missing:
         raise ValueError("Missing columns in the sheet: " + ", ".join(missing))
 
+    lacking = [lbl for key, lbl, _ in SECTIONS if c[key + "_att"] is None] + (["Overall"] if c["overall_att"] is None else [])
+    if lacking:
+        NOTES.append("No 'Questions Attempted' column found for: " + ", ".join(lacking) + ".")
     out, skipped = {}, 0
     for r in rows[hdr + 1:]:
         r = list(r) + [None] * (len(heads) - len(r))
@@ -94,10 +114,12 @@ def parse(rows):
                "center_rank": _int(r[c["center_rank"]]) if c["center_rank"] is not None else None,
                "total_score": _num(r[c["total_score"]]) if c["total_score"] is not None else None,
                "overall": _num(r[c["overall"]]),
+               "overall_att": _num(r[c["overall_att"]]) if c["overall_att"] is not None else None,
                "email": _txt(r[c["email"]]).lower() if c["email"] is not None else ""}
         for key, _, _ in SECTIONS:
             rec[key] = _num(r[c[key]]) if c[key] is not None else None
             rec[key + "_total"] = _num(r[c[key + "_total"]]) if c[key + "_total"] is not None else None
+            rec[key + "_att"] = _num(r[c[key + "_att"]]) if c[key + "_att"] is not None else None
         out[(pin, tid)] = rec
     return list(out.values()), skipped
 
