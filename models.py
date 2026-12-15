@@ -50,11 +50,12 @@ class Result(db.Model):
     center_rank = db.Column(db.Integer)
     total_score = db.Column(db.Float)
     overall = db.Column(db.Float)
-    eng = db.Column(db.Float); eng_total = db.Column(db.Float)
-    ca = db.Column(db.Float); ca_total = db.Column(db.Float)
-    legal = db.Column(db.Float); legal_total = db.Column(db.Float)
-    logical = db.Column(db.Float); logical_total = db.Column(db.Float)
-    quant = db.Column(db.Float); quant_total = db.Column(db.Float)
+    overall_att = db.Column(db.Float)                  # overall questions attempted
+    eng = db.Column(db.Float); eng_total = db.Column(db.Float); eng_att = db.Column(db.Float)
+    ca = db.Column(db.Float); ca_total = db.Column(db.Float); ca_att = db.Column(db.Float)
+    legal = db.Column(db.Float); legal_total = db.Column(db.Float); legal_att = db.Column(db.Float)
+    logical = db.Column(db.Float); logical_total = db.Column(db.Float); logical_att = db.Column(db.Float)
+    quant = db.Column(db.Float); quant_total = db.Column(db.Float); quant_att = db.Column(db.Float)
 
 
 class Meta(db.Model):
